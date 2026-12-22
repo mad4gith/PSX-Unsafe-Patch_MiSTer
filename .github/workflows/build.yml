@@ -17,8 +17,18 @@ jobs:
 
       - name: Get latest official release filename
         id: latest_release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          FILENAME=$(curl -s https://api.github.com/repos/MiSTer-devel/PSX_MiSTer/contents/releases | python3 -c "import sys, json; data = json.load(sys.stdin); files = sorted(f['name'] for f in data if f['name'].endswith('.rbf')); print(files[-1])")
+          RESPONSE=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/MiSTer-devel/PSX_MiSTer/contents/releases)
+          FILENAME=$(echo "$RESPONSE" | jq -r '[.[] | select(.name | endswith(".rbf"))] | sort_by(.name) | last | .name')
+          if [ -z "$FILENAME" ] || [ "$FILENAME" == "null" ]; then
+            echo "Errore: impossibile ottenere il nome del file. Risposta API:"
+            echo "$RESPONSE"
+            exit 1
+          fi
           echo "filename=$FILENAME" >> "$GITHUB_OUTPUT"
           echo "Ultimo rbf ufficiale: $FILENAME"
 
